@@ -48,11 +48,48 @@
     <section>
       <div class="flex justify-between items-center mb-2">
         <h2 class="text-sm font-bold uppercase tracking-wider text-gray-600">📊 Status Stok & Batas Wajib Kirim — HJP</h2>
-        <span class="text-xs text-gray-500">Otomatis update dari Barang Jadi & Keluar</span>
+        <span class="text-xs text-gray-500">Tekan kartu stok untuk melihat rincian</span>
       </div>
 
       <div id="alertContainer" class="space-y-2 mb-3"></div>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" id="stockCardsContainer"></div>
+
+      <!-- Panel Detail Rincian Barang per Pemilik Stok Saat Kartu Ditekan -->
+      <div id="stockDetailPanel" class="hidden mt-4 bg-white p-4 rounded-xl shadow-sm border border-blue-200 space-y-4">
+        <div class="flex flex-wrap justify-between items-center gap-2 border-b pb-2.5">
+          <div>
+            <h3 id="stockDetailTitle" class="font-bold text-base text-blue-900">Rincian Stok</h3>
+            <p id="stockDetailSubtitle" class="text-xs text-gray-500"></p>
+          </div>
+          <button type="button" onclick="closeStockDetail()" class="text-xs font-semibold bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded-lg transition">
+            ✕ Tutup
+          </button>
+        </div>
+
+        <div>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-gray-600 mb-2">Komposisi per Jenis Plastik (Sisa di Stok)</h4>
+          <div id="stockBreakdownContainer" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2"></div>
+        </div>
+
+        <div>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-gray-600 mb-2">Daftar Barang yang Sudah Dikerjakan (Ballpress)</h4>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="bg-gray-50 border-b text-xs text-gray-600 uppercase">
+                  <th class="p-2.5">Tanggal</th>
+                  <th class="p-2.5">Pekerja</th>
+                  <th class="p-2.5">Jenis Plastik</th>
+                  <th class="p-2.5">Berat Jadi</th>
+                  <th class="p-2.5">Ball</th>
+                  <th class="p-2.5">Timbangan Awal</th>
+                </tr>
+              </thead>
+              <tbody id="stockHistoryBody" class="divide-y"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- NAVIGASI TAB UTAMA -->
@@ -303,7 +340,7 @@
       storageBucket: "hjpp-70056.firebasestorage.app",
       messagingSenderId: "175819005149",
       appId: "1:175819005149:web:e698a37e4664a5a8618f34"
-    }; //[cite: 7]
+    };
 
     const NAMA_PERUSAHAAN = "HJP (Herman Jaya Plastik)";
     const LOCAL_STORAGE_KEY = "hjpGudangDB_sync_v2";
@@ -340,11 +377,96 @@
     let db = { masuk: [], jadi: [], keluar: [] };
     let firestoreDb = null;
     let isCloudEnabled = false;
+    let selectedStockOwner = null;
 
     function escapeHTML(str) {
       return String(str || '').replace(/[&<>"']/g, m => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
       }[m]));
+    }
+
+    function toggleStockDetail(pemilik) {
+      if (selectedStockOwner === pemilik) {
+        selectedStockOwner = null;
+      } else {
+        selectedStockOwner = pemilik;
+      }
+      renderAll();
+    }
+
+    function closeStockDetail() {
+      selectedStockOwner = null;
+      renderAll();
+    }
+
+    function renderStockDetailPanel() {
+      const panel = document.getElementById('stockDetailPanel');
+      if (!selectedStockOwner || !ATURAN_STOK[selectedStockOwner]) {
+        panel.classList.add('hidden');
+        return;
+      }
+
+      panel.classList.remove('hidden');
+      const owner = selectedStockOwner;
+      const itemsJadi = db.jadi.filter(j => j.pemilikStok === owner);
+      const itemsKeluar = db.keluar.filter(k => k.pemilikStok === owner);
+
+      const perJenis = {};
+      itemsJadi.forEach(j => {
+        const key = j.jenis || "Lainnya";
+        if (!perJenis[key]) perJenis[key] = { kg: 0, ball: 0 };
+        perJenis[key].kg += Number(j.beratJadi) || 0;
+        perJenis[key].ball += Number(j.jumlahBall) || 0;
+      });
+      itemsKeluar.forEach(k => {
+        const key = k.jenis || "Lainnya";
+        if (!perJenis[key]) perJenis[key] = { kg: 0, ball: 0 };
+        perJenis[key].kg -= Number(k.beratKeluar) || 0;
+        perJenis[key].ball -= Number(k.jumlahBall) || 0;
+      });
+
+      const totalKg = Object.values(perJenis).reduce((s, v) => s + v.kg, 0);
+      document.getElementById('stockDetailTitle').innerText = `Rincian Stok — ${owner}`;
+      document.getElementById('stockDetailSubtitle').innerText =
+        `Total sisa: ${totalKg.toLocaleString('id-ID')} Kg (${(totalKg / 1000).toFixed(2)} Ton) • ${itemsJadi.length} batch barang jadi tercatat`;
+
+      const breakdownEl = document.getElementById('stockBreakdownContainer');
+      const entries = Object.entries(perJenis).filter(([, v]) => Math.abs(v.kg) > 0 || v.ball !== 0);
+
+      if (entries.length === 0) {
+        breakdownEl.innerHTML = `<p class="text-xs text-gray-500 col-span-full">Belum ada barang yang dikerjakan untuk stok ${escapeHTML(owner)}.</p>`;
+      } else {
+        breakdownEl.innerHTML = entries
+          .sort((a, b) => b[1].kg - a[1].kg)
+          .map(([jenis, val]) => `
+            <div class="bg-blue-50/60 border border-blue-100 rounded-lg p-2.5">
+              <div class="text-xs font-bold text-blue-900">${escapeHTML(jenis)}</div>
+              <div class="text-sm font-extrabold text-gray-900 mt-0.5">${val.kg.toLocaleString('id-ID')} Kg</div>
+              <div class="text-[11px] text-gray-600">${val.ball.toLocaleString('id-ID')} Ball</div>
+            </div>
+          `).join('');
+      }
+
+      const historyBody = document.getElementById('stockHistoryBody');
+      if (itemsJadi.length === 0) {
+        historyBody.innerHTML = `<tr><td colspan="6" class="p-3 text-center text-xs text-gray-500">Belum ada riwayat barang jadi untuk ${escapeHTML(owner)}.</td></tr>`;
+      } else {
+        historyBody.innerHTML = itemsJadi.map(j => {
+          const awalText = (j.beratAwalRef !== null && j.beratAwalRef !== undefined)
+            ? `${Number(j.beratAwalRef).toLocaleString('id-ID')} Kg`
+            : "-";
+          return `
+            <tr class="hover:bg-gray-50">
+              <td class="p-2.5 text-xs text-gray-600">${escapeHTML(j.tanggalStr || "-")}</td>
+              <td class="p-2.5 font-semibold">${escapeHTML(j.pekerja || "-")}</td>
+              <td class="p-2.5 font-bold text-emerald-700">${escapeHTML(j.jenis || "-")}</td>
+              <td class="p-2.5 font-bold">${Number(j.beratJadi || 0).toLocaleString('id-ID')} Kg</td>
+              <td class="p-2.5 text-xs">${Number(j.jumlahBall || 0).toLocaleString('id-ID')} Ball</td>
+              <td class="p-2.5 text-xs text-gray-600">${awalText}</td>
+            </tr>
+          `;
+        }).join('');
+      }
     }
 
     function initMasukCheckboxes() {
@@ -828,8 +950,9 @@
       for (const [pemilik, saldo] of Object.entries(stokSaldo)) {
         const aturan = ATURAN_STOK[pemilik];
         const tonase = (saldo / 1000).toFixed(2);
+        const isSelected = selectedStockOwner === pemilik;
         let statusBadge = `<span class="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded">Aman</span>`;
-        let borderClass = "border-gray-200";
+        let borderClass = isSelected ? "border-blue-600 ring-2 ring-blue-300 bg-blue-50/30" : "border-gray-200 bg-white";
         let progressHTML = "";
 
         if (aturan.limit) {
@@ -838,7 +961,7 @@
 
           if (saldo >= aturan.limit) {
             barColor = "bg-red-600";
-            borderClass = "border-red-500 ring-2 ring-red-200";
+            borderClass = isSelected ? "border-red-600 ring-2 ring-red-400 bg-red-50/20" : "border-red-500 ring-2 ring-red-200 bg-white";
             statusBadge = `<span class="text-xs bg-red-600 text-white font-bold px-2 py-0.5 rounded animate-pulse">WAJIB KIRIM!</span>`;
             alertContainer.innerHTML += `
               <div class="bg-red-600 text-white px-4 py-2.5 rounded-lg shadow flex items-center justify-between text-sm font-bold">
@@ -846,7 +969,7 @@
               </div>`;
           } else if (saldo >= aturan.warningThreshold) {
             barColor = "bg-amber-500";
-            borderClass = "border-amber-400";
+            borderClass = isSelected ? "border-blue-600 ring-2 ring-blue-300 bg-white" : "border-amber-400 bg-white";
             statusBadge = `<span class="text-xs bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded">Hampir Penuh</span>`;
             alertContainer.innerHTML += `
               <div class="bg-amber-100 border-l-4 border-amber-500 text-amber-900 px-4 py-2 rounded text-xs font-semibold">
@@ -867,16 +990,19 @@
         }
 
         stockContainer.innerHTML += `
-          <div class="bg-white p-3.5 rounded-xl shadow-sm border ${borderClass}">
-            <div class="flex justify-between items-start">
+          <div role="button" tabindex="0" onclick="toggleStockDetail('${escapeHTML(pemilik)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleStockDetail('${escapeHTML(pemilik)}');}" class="p-3.5 rounded-xl shadow-sm border ${borderClass} cursor-pointer hover:border-blue-400 transition">
+            <div class="flex justify-between items-start gap-2">
               <h4 class="font-bold text-sm text-gray-800">${escapeHTML(pemilik)}</h4>
               ${statusBadge}
             </div>
             <p class="text-2xl font-extrabold text-gray-900 mt-1">${saldo.toLocaleString('id-ID')} <span class="text-xs font-normal text-gray-500">Kg</span></p>
             <p class="text-xs font-semibold text-blue-700">(${tonase} Ton)</p>
             ${progressHTML}
+            <p class="text-[11px] font-semibold text-blue-600 mt-2">${isSelected ? '▲ Sembunyikan rincian' : '▼ Tekan untuk lihat rincian'}</p>
           </div>`;
       }
+
+      renderStockDetailPanel();
 
       const normalizedMasuk = db.masuk.map(normalizeMasukEntry);
       const masukHariIni = normalizedMasuk.filter(m => m.tanggalStr === todayStr);
