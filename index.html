@@ -88,18 +88,29 @@
             <input type="text" id="masukLokasi" required placeholder="Contoh: Lapak Cikarang" class="w-full border rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
           </div>
           <div>
-            <label class="block text-xs font-semibold text-gray-600 mb-1">Jenis Plastik</label>
-            <select id="masukJenis" required onchange="toggleCustomJenis('masuk')" class="w-full border rounded-lg p-2.5 text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none jenis-plastik-select"></select>
-            <input type="text" id="masukJenisCustom" placeholder="Ketik jenis plastik baru..." class="hidden mt-2 w-full border border-blue-400 rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-gray-600 mb-1">Berat Timbangan Awal (Kg)</label>
-            <input type="number" step="0.1" min="0.1" id="masukBerat" required placeholder="Contoh: 450" class="w-full border rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
-          </div>
-          <div>
             <label class="block text-xs font-semibold text-gray-600 mb-1">Catatan Tambahan (Opsional)</label>
             <input type="text" id="masukCatatan" placeholder="Contoh: Kondisi agak basah / campur" class="w-full border rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
           </div>
+
+          <!-- Pilih Banyak Jenis Plastik Saat Pengambilan -->
+          <div class="md:col-span-2 bg-blue-50/60 border border-blue-200 rounded-xl p-3 space-y-2.5">
+            <div class="flex flex-wrap justify-between items-center gap-2">
+              <label class="text-xs font-bold text-blue-900">
+                Pilih Jenis Plastik (Bisa Centang Lebih dari Satu) *
+              </label>
+              <span id="ringkasanPilihanMasuk" class="text-xs font-bold bg-blue-700 text-white px-2.5 py-0.5 rounded-full">
+                0 jenis • 0 Kg
+              </span>
+            </div>
+
+            <div id="masukJenisCheckboxList" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 max-h-60 overflow-y-auto pr-1"></div>
+
+            <div id="masukCustomWrapper" class="hidden pt-2 border-t border-blue-200 grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input type="text" id="masukJenisCustomNama" placeholder="Nama jenis plastik baru..." class="w-full border border-blue-400 bg-white rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+              <input type="number" step="0.1" min="0.1" id="masukJenisCustomBerat" oninput="updateRingkasanMasuk()" placeholder="Berat jenis baru (Kg)" class="w-full border border-blue-400 bg-white rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+            </div>
+          </div>
+
           <div class="md:col-span-2 pt-1">
             <button type="submit" id="btnSubmitMasuk" class="w-full bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white font-bold py-2.5 rounded-lg shadow transition">
               + Simpan Barang Masuk
@@ -121,8 +132,8 @@
                 <th class="p-2.5">Jam</th>
                 <th class="p-2.5">Supir / Checker</th>
                 <th class="p-2.5">Asal</th>
-                <th class="p-2.5">Jenis</th>
-                <th class="p-2.5">Berat Awal</th>
+                <th class="p-2.5">Rincian Jenis & Berat Awal</th>
+                <th class="p-2.5">Total Awal</th>
                 <th class="p-2.5">Status Proses</th>
               </tr>
             </thead>
@@ -138,7 +149,7 @@
     <section id="section-jadi" class="space-y-4 hidden">
       <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
         <h3 class="font-bold text-base text-emerald-800 mb-1">⚙️ Input Barang Jadi / Ballpress (Anak Gudang)</h3>
-        <p class="text-xs text-gray-500 mb-3">Pilih batch barang masuk agar sistem otomatis menghitung selisih/penyusutan timbangan & mengecek barang yang kurang.</p>
+        <p class="text-xs text-gray-500 mb-3">Pilih batch barang masuk & jenis plastiknya agar sistem otomatis menghitung selisih/penyusutan timbangan & mengecek barang yang kurang.</p>
 
         <form id="formJadi" class="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div class="md:col-span-2">
@@ -292,15 +303,15 @@
       storageBucket: "hjpp-70056.firebasestorage.app",
       messagingSenderId: "175819005149",
       appId: "1:175819005149:web:e698a37e4664a5a8618f34"
-    };
+    }; //[cite: 7]
 
     const NAMA_PERUSAHAAN = "HJP (Herman Jaya Plastik)";
-    const LOCAL_STORAGE_KEY = "hjpGudangDB_sync";
+    const LOCAL_STORAGE_KEY = "hjpGudangDB_sync_v2";
 
-    const JENIS_PLASTIK_ALL = [
+    const JENIS_PLASTIK_LIST = [
       "A1", "A2", "HD 1", "HD 2", "HD +", "Sablon 1", "Karet 1", "Karet 2",
       "PP 1", "PP 2", "PP Nylon", "PP Doop", "OPP", "PP Kotor",
-      "AS", "AS Kotor", "SPB", "Kapal Api", "Ikan", "Gula", "Noblen", "Lainnya / Baru"
+      "AS", "AS Kotor", "SPB", "Kapal Api", "Ikan", "Gula", "Noblen"
     ];
 
     const ATURAN_STOK = {
@@ -330,6 +341,135 @@
     let firestoreDb = null;
     let isCloudEnabled = false;
 
+    function escapeHTML(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function initMasukCheckboxes() {
+      const container = document.getElementById('masukJenisCheckboxList');
+      container.innerHTML = '';
+
+      JENIS_PLASTIK_LIST.forEach((jenis, idx) => {
+        const safeId = `chk_masuk_${idx}`;
+        const row = document.createElement('div');
+        row.className = "bg-white border border-gray-200 rounded-lg p-2 flex flex-col gap-1.5";
+        row.innerHTML = `
+          <label for="${safeId}" class="flex items-center gap-1.5 text-xs font-bold text-gray-800 cursor-pointer select-none">
+            <input type="checkbox" id="${safeId}" value="${escapeHTML(jenis)}" onchange="toggleMasukBeratField(${idx})" class="masuk-jenis-chk rounded text-blue-600 focus:ring-blue-500">
+            <span>${escapeHTML(jenis)}</span>
+          </label>
+          <input type="number" step="0.1" min="0.1" id="berat_masuk_${idx}" disabled oninput="updateRingkasanMasuk()" placeholder="Kg" class="masuk-berat-inp w-full border border-gray-200 bg-gray-50 disabled:opacity-50 rounded px-2 py-1 text-xs outline-none focus:border-blue-500 focus:bg-white">
+        `;
+        container.appendChild(row);
+      });
+
+      const customIdx = JENIS_PLASTIK_LIST.length;
+      const customCard = document.createElement('div');
+      customCard.className = "bg-white border border-dashed border-blue-400 rounded-lg p-2 flex items-center";
+      customCard.innerHTML = `
+        <label for="chk_masuk_${customIdx}" class="flex items-center gap-1.5 text-xs font-bold text-blue-800 cursor-pointer select-none">
+          <input type="checkbox" id="chk_masuk_${customIdx}" value="Lainnya / Baru" onchange="toggleMasukCustomField(${customIdx})" class="masuk-jenis-chk rounded text-blue-600 focus:ring-blue-500">
+          <span>+ Lainnya / Baru</span>
+        </label>
+      `;
+      container.appendChild(customCard);
+      updateRingkasanMasuk();
+    }
+
+    function toggleMasukBeratField(idx) {
+      const chk = document.getElementById(`chk_masuk_${idx}`);
+      const inp = document.getElementById(`berat_masuk_${idx}`);
+      if (!inp) return;
+      inp.disabled = !chk.checked;
+      inp.required = chk.checked;
+      if (!chk.checked) {
+        inp.value = '';
+      } else {
+        inp.focus();
+      }
+      updateRingkasanMasuk();
+    }
+
+    function toggleMasukCustomField(customIdx) {
+      const chk = document.getElementById(`chk_masuk_${customIdx}`);
+      const wrap = document.getElementById('masukCustomWrapper');
+      const namaInp = document.getElementById('masukJenisCustomNama');
+      const beratInp = document.getElementById('masukJenisCustomBerat');
+
+      if (chk.checked) {
+        wrap.classList.remove('hidden');
+        namaInp.required = true;
+        beratInp.required = true;
+        namaInp.focus();
+      } else {
+        wrap.classList.add('hidden');
+        namaInp.required = false;
+        beratInp.required = false;
+        namaInp.value = '';
+        beratInp.value = '';
+      }
+      updateRingkasanMasuk();
+    }
+
+    function getSelectedMasukItems() {
+      const items = [];
+      JENIS_PLASTIK_LIST.forEach((jenis, idx) => {
+        const chk = document.getElementById(`chk_masuk_${idx}`);
+        const inp = document.getElementById(`berat_masuk_${idx}`);
+        if (chk && chk.checked) {
+          const berat = parseFloat(inp.value);
+          items.push({
+            jenis,
+            beratAwal: isNaN(berat) ? 0 : berat,
+            beratSudahDiproses: 0
+          });
+        }
+      });
+
+      const customIdx = JENIS_PLASTIK_LIST.length;
+      const customChk = document.getElementById(`chk_masuk_${customIdx}`);
+      if (customChk && customChk.checked) {
+        const nama = document.getElementById('masukJenisCustomNama').value.trim() || "Lainnya";
+        const berat = parseFloat(document.getElementById('masukJenisCustomBerat').value);
+        items.push({
+          jenis: nama,
+          beratAwal: isNaN(berat) ? 0 : berat,
+          beratSudahDiproses: 0
+        });
+      }
+      return items;
+    }
+
+    function updateRingkasanMasuk() {
+      const items = getSelectedMasukItems();
+      const totalKg = items.reduce((sum, it) => sum + it.beratAwal, 0);
+      document.getElementById('ringkasanPilihanMasuk').innerText =
+        `${items.length} jenis • ${totalKg.toLocaleString('id-ID')} Kg`;
+    }
+
+    function normalizeMasukEntry(raw) {
+      if (Array.isArray(raw.items) && raw.items.length > 0) {
+        const items = raw.items.map(it => ({
+          jenis: it.jenis,
+          beratAwal: Number(it.beratAwal) || 0,
+          beratSudahDiproses: Number(it.beratSudahDiproses) || 0
+        }));
+        const beratAwal = items.reduce((s, i) => s + i.beratAwal, 0);
+        const beratSudahDiproses = items.reduce((s, i) => s + i.beratSudahDiproses, 0);
+        return { ...raw, items, beratAwal, beratSudahDiproses };
+      }
+      const bAwal = Number(raw.beratAwal) || 0;
+      const bProses = Number(raw.beratSudahDiproses) || 0;
+      return {
+        ...raw,
+        items: [{ jenis: raw.jenis || "Plastik", beratAwal: bAwal, beratSudahDiproses: bProses }],
+        beratAwal: bAwal,
+        beratSudahDiproses: bProses
+      };
+    }
+
     function initCloudSync() {
       const badge = document.getElementById('syncStatusBadge');
       const warningBanner = document.getElementById('configWarningBanner');
@@ -338,7 +478,12 @@
         badge.innerText = "Mode Lokal";
         badge.className = "text-[11px] bg-gray-200 text-gray-800 font-bold px-2 py-0.5 rounded-full";
         warningBanner.classList.remove('hidden');
-        db = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY)) || { masuk: [], jadi: [], keluar: [] };
+        const saved = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY)) || { masuk: [], jadi: [], keluar: [] };
+        db = {
+          masuk: (saved.masuk || []).map(normalizeMasukEntry),
+          jadi: saved.jadi || [],
+          keluar: saved.keluar || []
+        };
         renderAll();
         return;
       }
@@ -356,7 +501,8 @@
         ["masuk", "jadi", "keluar"].forEach(colName => {
           firestoreDb.collection(colName).orderBy("timestamp", "desc").onSnapshot(
             snapshot => {
-              db[colName] = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+              const docs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+              db[colName] = colName === "masuk" ? docs.map(normalizeMasukEntry) : docs;
               localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(db));
               renderAll();
             },
@@ -371,7 +517,12 @@
         console.error("Firebase init failed:", err);
         badge.innerText = "Mode Lokal";
         badge.className = "text-[11px] bg-red-200 text-red-900 font-bold px-2 py-0.5 rounded-full";
-        db = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY)) || { masuk: [], jadi: [], keluar: [] };
+        const saved = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY)) || { masuk: [], jadi: [], keluar: [] };
+        db = {
+          masuk: (saved.masuk || []).map(normalizeMasukEntry),
+          jadi: saved.jadi || [],
+          keluar: saved.keluar || []
+        };
         renderAll();
       }
     }
@@ -379,12 +530,6 @@
     function saveLocalFallback() {
       localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(db));
       renderAll();
-    }
-
-    function escapeHTML(str) {
-      return String(str || '').replace(/[&<>"']/g, m => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-      }[m]));
     }
 
     function toggleCustomJenis(prefix) {
@@ -414,9 +559,11 @@
       document.getElementById('currentDateDisplay').innerText =
         `${NAMA_PERUSAHAAN} • ${new Date().toLocaleDateString('id-ID', options)}`;
 
-      document.querySelectorAll('.jenis-plastik-select').forEach(select => {
+      initMasukCheckboxes();
+
+      document.querySelectorAll('#keluarJenis.jenis-plastik-select').forEach(select => {
         select.innerHTML = '';
-        JENIS_PLASTIK_ALL.forEach(jenis => {
+        [...JENIS_PLASTIK_LIST, "Lainnya / Baru"].forEach(jenis => {
           const opt = document.createElement('option');
           opt.value = jenis;
           opt.innerText = jenis;
@@ -454,11 +601,25 @@
       toggleCustomJenis('jadi');
     }
 
+    // ==========================================
+    // HANDLER FORM 1: BARANG MASUK (MULTI-ITEM)
+    // ==========================================
     document.getElementById('formMasuk').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const selectedItems = getSelectedMasukItems();
+      if (selectedItems.length === 0) {
+        alert('⚠️ Pilih minimal 1 jenis plastik yang diambil.');
+        return;
+      }
+      if (selectedItems.some(it => it.beratAwal <= 0)) {
+        alert('⚠️ Isi berat awal (Kg) untuk setiap jenis plastik yang dicentang.');
+        return;
+      }
+
       const btn = document.getElementById('btnSubmitMasuk');
       btn.disabled = true;
 
+      const totalAwal = selectedItems.reduce((sum, it) => sum + it.beratAwal, 0);
       const docId = 'MSK-' + Date.now();
       const newEntry = {
         timestamp: new Date().toISOString(),
@@ -467,9 +628,10 @@
         supir: document.getElementById('masukSupir').value.trim(),
         checker: document.getElementById('masukChecker').value.trim(),
         lokasi: document.getElementById('masukLokasi').value.trim(),
-        jenis: getSelectedJenis('masuk'),
-        beratAwal: parseFloat(document.getElementById('masukBerat').value),
         catatan: document.getElementById('masukCatatan').value.trim(),
+        items: selectedItems,
+        jenisRingkas: selectedItems.map(i => i.jenis).join(", "),
+        beratAwal: totalAwal,
         beratSudahDiproses: 0
       };
 
@@ -481,7 +643,8 @@
           saveLocalFallback();
         }
         e.target.reset();
-        toggleCustomJenis('masuk');
+        initMasukCheckboxes();
+        document.getElementById('masukCustomWrapper').classList.add('hidden');
         alert('✅ Barang masuk HJP berhasil dicatat!');
       } catch (err) {
         console.error(err);
@@ -491,19 +654,33 @@
       }
     });
 
+    // ==========================================
+    // HANDLER FORM 2: BARANG JADI (BALLPRESS)
+    // ==========================================
     function autoFillFromMasuk() {
       const refId = document.getElementById('jadiRefMasuk').value;
       if (!refId) return;
       const itemMasuk = db.masuk.find(m => m.id === refId);
-      if (itemMasuk) {
-        for (const [pemilik, data] of Object.entries(ATURAN_STOK)) {
-          if (data.items.includes(itemMasuk.jenis)) {
-            document.getElementById('jadiPemilikStok').value = pemilik;
-            filterJenisByPemilik();
-            document.getElementById('jadiJenis').value = itemMasuk.jenis;
+      if (!itemMasuk) return;
+
+      const entry = normalizeMasukEntry(itemMasuk);
+      const pendingItem = entry.items.find(it => (it.beratAwal - it.beratSudahDiproses) > 0) || entry.items[0];
+      if (!pendingItem) return;
+
+      for (const [pemilik, data] of Object.entries(ATURAN_STOK)) {
+        if (data.items.includes(pendingItem.jenis)) {
+          document.getElementById('jadiPemilikStok').value = pemilik;
+          filterJenisByPemilik();
+          const selectJenis = document.getElementById('jadiJenis');
+          if ([...selectJenis.options].some(o => o.value === pendingItem.jenis)) {
+            selectJenis.value = pendingItem.jenis;
             toggleCustomJenis('jadi');
-            break;
+          } else {
+            selectJenis.value = "Lainnya / Baru";
+            toggleCustomJenis('jadi');
+            document.getElementById('jadiJenisCustom').value = pendingItem.jenis;
           }
+          break;
         }
       }
     }
@@ -515,14 +692,31 @@
 
       const refId = document.getElementById('jadiRefMasuk').value;
       const beratJadi = parseFloat(document.getElementById('jadiBerat').value);
+      const jenisJadi = getSelectedJenis('jadi');
       let beratAwalRef = null;
       let infoAsal = "Input Manual";
+      let updatedItems = null;
 
       if (refId) {
-        const itemMasuk = db.masuk.find(m => m.id === refId);
-        if (itemMasuk) {
-          beratAwalRef = itemMasuk.beratAwal;
-          infoAsal = `${itemMasuk.supir} (${itemMasuk.lokasi})`;
+        const rawMasuk = db.masuk.find(m => m.id === refId);
+        if (rawMasuk) {
+          const entry = normalizeMasukEntry(rawMasuk);
+          infoAsal = `${entry.supir} (${entry.lokasi})`;
+          updatedItems = entry.items.map(it => ({ ...it }));
+
+          const matchIdx = updatedItems.findIndex(
+            it => it.jenis.toLowerCase() === jenisJadi.toLowerCase() && (it.beratAwal - it.beratSudahDiproses) > 0
+          );
+          const targetIdx = matchIdx !== -1
+            ? matchIdx
+            : updatedItems.findIndex(it => (it.beratAwal - it.beratSudahDiproses) > 0);
+
+          if (targetIdx !== -1) {
+            beratAwalRef = updatedItems[targetIdx].beratAwal;
+            updatedItems[targetIdx].beratSudahDiproses = (updatedItems[targetIdx].beratSudahDiproses || 0) + beratJadi;
+          } else {
+            beratAwalRef = entry.beratAwal;
+          }
         }
       }
 
@@ -534,7 +728,7 @@
         infoAsal: infoAsal,
         pekerja: document.getElementById('jadiPekerja').value.trim(),
         pemilikStok: document.getElementById('jadiPemilikStok').value,
-        jenis: getSelectedJenis('jadi'),
+        jenis: jenisJadi,
         beratAwalRef: beratAwalRef,
         beratJadi: beratJadi,
         jumlahBall: parseInt(document.getElementById('jadiBall').value)
@@ -543,15 +737,20 @@
       try {
         if (isCloudEnabled) {
           await firestoreDb.collection("jadi").doc(docId).set(newJadi);
-          if (refId) {
+          if (refId && updatedItems) {
+            const totalDiproses = updatedItems.reduce((s, i) => s + (i.beratSudahDiproses || 0), 0);
             await firestoreDb.collection("masuk").doc(refId).update({
-              beratSudahDiproses: firebase.firestore.FieldValue.increment(beratJadi)
+              items: updatedItems,
+              beratSudahDiproses: totalDiproses
             });
           }
         } else {
-          if (refId) {
-            const itemMasuk = db.masuk.find(m => m.id === refId);
-            if (itemMasuk) itemMasuk.beratSudahDiproses = (itemMasuk.beratSudahDiproses || 0) + beratJadi;
+          if (refId && updatedItems) {
+            const targetMasuk = db.masuk.find(m => m.id === refId);
+            if (targetMasuk) {
+              targetMasuk.items = updatedItems;
+              targetMasuk.beratSudahDiproses = updatedItems.reduce((s, i) => s + (i.beratSudahDiproses || 0), 0);
+            }
           }
           db.jadi.unshift({ id: docId, ...newJadi });
           saveLocalFallback();
@@ -567,6 +766,9 @@
       }
     });
 
+    // ==========================================
+    // HANDLER FORM 3: BARANG KELUAR
+    // ==========================================
     document.getElementById('formKeluar').addEventListener('submit', async (e) => {
       e.preventDefault();
       const btn = document.getElementById('btnSubmitKeluar');
@@ -602,6 +804,9 @@
       }
     });
 
+    // ==========================================
+    // RENDER & LOGIKA PERHITUNGAN STOK
+    // ==========================================
     function renderAll() {
       const todayStr = new Date().toLocaleDateString('id-ID');
       const sevenDaysAgo = new Date();
@@ -673,7 +878,8 @@
           </div>`;
       }
 
-      const masukHariIni = db.masuk.filter(m => m.tanggalStr === todayStr);
+      const normalizedMasuk = db.masuk.map(normalizeMasukEntry);
+      const masukHariIni = normalizedMasuk.filter(m => m.tanggalStr === todayStr);
       const tbodyMasuk = document.getElementById('tabelMasukBody');
       const selectRefMasuk = document.getElementById('jadiRefMasuk');
       const prevSelectedRef = selectRefMasuk.value;
@@ -686,8 +892,16 @@
         totalBeratMasuk += m.beratAwal;
         const sudahProses = m.beratSudahDiproses || 0;
         const sisaBelumProses = m.beratAwal - sudahProses;
-        let statusHTML = '';
 
+        const rincianHTML = m.items.map(it => {
+          const sisaIt = Math.max(0, it.beratAwal - (it.beratSudahDiproses || 0));
+          const tagSisa = sisaIt > 0
+            ? `<span class="text-[11px] text-amber-700 font-semibold">(Sisa ${sisaIt.toFixed(1)} Kg)</span>`
+            : `<span class="text-[11px] text-emerald-700 font-semibold">(OK)</span>`;
+          return `<div class="text-xs"><strong>${escapeHTML(it.jenis)}</strong>: ${it.beratAwal} Kg ${tagSisa}</div>`;
+        }).join('');
+
+        let statusHTML = '';
         if (sudahProses === 0) {
           statusHTML = `<span class="bg-red-100 text-red-700 text-xs font-semibold px-2 py-0.5 rounded">Belum Dikerjakan</span>`;
         } else if (sisaBelumProses > 0) {
@@ -701,18 +915,19 @@
             <td class="p-2.5 text-xs text-gray-500">${escapeHTML(m.jamStr)}</td>
             <td class="p-2.5"><div class="font-semibold">${escapeHTML(m.supir)}</div><div class="text-xs text-gray-500">Checker: ${escapeHTML(m.checker)}</div></td>
             <td class="p-2.5 text-xs">${escapeHTML(m.lokasi)}</td>
-            <td class="p-2.5 font-bold text-blue-700">${escapeHTML(m.jenis)}</td>
+            <td class="p-2.5 space-y-0.5">${rincianHTML}</td>
             <td class="p-2.5 font-semibold">${m.beratAwal} Kg</td>
             <td class="p-2.5">${statusHTML}</td>
           </tr>`;
       });
 
-      db.masuk.forEach(m => {
+      normalizedMasuk.forEach(m => {
         const sisa = m.beratAwal - (m.beratSudahDiproses || 0);
         if (sisa > 0 || m.tanggalStr === todayStr) {
+          const ringkasJenis = m.items.map(i => `${i.jenis} (${i.beratAwal}Kg)`).join(", ");
           const opt = document.createElement('option');
           opt.value = m.id;
-          opt.innerText = `[${m.tanggalStr}] ${m.jenis} - ${m.beratAwal} Kg (Supir: ${m.supir} | Sisa: ${sisa.toFixed(1)} Kg)`;
+          opt.innerText = `[${m.tanggalStr}] ${ringkasJenis} | Supir: ${m.supir} (Sisa: ${sisa.toFixed(1)} Kg)`;
           selectRefMasuk.appendChild(opt);
         }
       });
@@ -793,10 +1008,11 @@
       }
 
       text += `\n*2. BARANG MASUK HARI INI:*\n`;
-      const masukToday = db.masuk.filter(m => m.tanggalStr === todayStr);
+      const masukToday = db.masuk.map(normalizeMasukEntry).filter(m => m.tanggalStr === todayStr);
       if (masukToday.length === 0) text += `- Nihil\n`;
       masukToday.forEach(m => {
-        text += `- ${m.jenis}: ${m.beratAwal} Kg (Supir: ${m.supir}, Checker: ${m.checker})\n`;
+        const rincian = m.items.map(i => `${i.jenis} ${i.beratAwal} Kg`).join(", ");
+        text += `- ${rincian} | Total: ${m.beratAwal} Kg (Supir: ${m.supir}, Checker: ${m.checker})\n`;
       });
 
       text += `\n*3. BARANG JADI HARI INI:*\n`;
@@ -815,8 +1031,10 @@
     function exportCSV() {
       const sanitize = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
       let csv = "Perusahaan,Kategori,Tanggal,Pihak Terkait,Pemilik Stok,Jenis Plastik,Berat Awal (Kg),Berat Jadi/Keluar (Kg),Jumlah Ball,Keterangan\n";
-      db.masuk.forEach(m => {
-        csv += [NAMA_PERUSAHAAN, "Masuk", m.tanggalStr, `${m.supir} (Checker: ${m.checker})`, "-", m.jenis, m.beratAwal, 0, 0, m.lokasi].map(sanitize).join(",") + "\n";
+      db.masuk.map(normalizeMasukEntry).forEach(m => {
+        m.items.forEach(it => {
+          csv += [NAMA_PERUSAHAAN, "Masuk", m.tanggalStr, `${m.supir} (Checker: ${m.checker})`, "-", it.jenis, it.beratAwal, 0, 0, m.lokasi].map(sanitize).join(",") + "\n";
+        });
       });
       db.jadi.forEach(j => {
         csv += [NAMA_PERUSAHAAN, "Jadi", j.tanggalStr, j.pekerja, j.pemilikStok, j.jenis, j.beratAwalRef || 0, j.beratJadi, j.jumlahBall, j.infoAsal].map(sanitize).join(",") + "\n";
