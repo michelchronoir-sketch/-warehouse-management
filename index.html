@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>HJP (Herman Jaya Plastik) — Manajemen Gudang</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Firebase SDK (Compat untuk penggunaan langsung tanpa bundler) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <style>
     body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background-color: #f3f4f6; }
     .tab-active { border-bottom: 3px solid #2563eb; color: #1d4ed8; font-weight: 700; }
@@ -16,7 +19,12 @@
   <header class="bg-blue-800 text-white shadow-md sticky top-0 z-30">
     <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap gap-2 justify-between items-center">
       <div>
-        <h1 class="text-lg font-bold tracking-wide">📦 HJP (Herman Jaya Plastik)</h1>
+        <div class="flex items-center gap-2">
+          <h1 class="text-lg font-bold tracking-wide">📦 HJP (Herman Jaya Plastik)</h1>
+          <span id="syncStatusBadge" class="text-[11px] bg-yellow-400 text-gray-900 font-bold px-2 py-0.5 rounded-full">
+            Menghubungkan...
+          </span>
+        </div>
         <p class="text-xs text-blue-200" id="currentDateDisplay"></p>
       </div>
       <div class="flex gap-2">
@@ -31,6 +39,11 @@
   </header>
 
   <main class="max-w-5xl mx-auto px-4 pt-4 space-y-6">
+
+    <!-- Banner info jika firebaseConfig belum diisi -->
+    <div id="configWarningBanner" class="hidden bg-amber-100 border-l-4 border-amber-500 text-amber-950 p-3.5 rounded-lg text-xs">
+      <strong>Mode Lokal Aktif:</strong> Isi <code>FIREBASE_CONFIG</code> di dalam <code>index.html</code> agar data otomatis tersinkronisasi ke HP teman lewat Firebase Firestore.
+    </div>
 
     <!-- PANEL PERINGATAN & MONITORING STOK -->
     <section>
@@ -92,7 +105,7 @@
             <input type="text" id="masukCatatan" placeholder="Contoh: Kondisi agak basah / campur" class="w-full border rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
           </div>
           <div class="md:col-span-2 pt-1">
-            <button type="submit" class="w-full bg-blue-700 hover:bg-blue-800 text-white font-bold py-2.5 rounded-lg shadow transition">
+            <button type="submit" id="btnSubmitMasuk" class="w-full bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white font-bold py-2.5 rounded-lg shadow transition">
               + Simpan Barang Masuk
             </button>
           </div>
@@ -167,7 +180,7 @@
             </div>
           </div>
           <div class="md:col-span-2 pt-1">
-            <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-lg shadow transition">
+            <button type="submit" id="btnSubmitJadi" class="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold py-2.5 rounded-lg shadow transition">
               + Simpan Hasil Ballpress ke Stok
             </button>
           </div>
@@ -237,7 +250,7 @@
             <input type="text" id="keluarTujuan" required placeholder="Contoh: Pabrik Bekasi - B 9123 XYZ" class="w-full border rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-orange-500 outline-none">
           </div>
           <div class="md:col-span-2 pt-1">
-            <button type="submit" class="w-full bg-orange-600 hover:bg-orange-700 text-white font-bold py-2.5 rounded-lg shadow transition">
+            <button type="submit" id="btnSubmitKeluar" class="w-full bg-orange-600 hover:bg-orange-700 disabled:opacity-60 text-white font-bold py-2.5 rounded-lg shadow transition">
               + Catat Barang Keluar (Potong Stok)
             </button>
           </div>
@@ -277,9 +290,19 @@
 
   <script>
     // ==========================================
-    // KONFIGURASI DATA MASTER & BATAS STOK HJP
+    // KONFIGURASI FIREBASE FIRESTORE HJP
     // ==========================================
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyAH8IYN2AOZtP-xxsKWnF9GhHyabTGVWjc",
+      authDomain: "hjpp-70056.firebaseapp.com",
+      projectId: "hjpp-70056",
+      storageBucket: "hjpp-70056.firebasestorage.app",
+      messagingSenderId: "175819005149",
+      appId: "1:175819005149:web:e698a37e4664a5a8618f34"
+    };[cite: 7]
+
     const NAMA_PERUSAHAAN = "HJP (Herman Jaya Plastik)";
+    const LOCAL_STORAGE_KEY = "hjpGudangDB_sync";
 
     const JENIS_PLASTIK_ALL = [
       "A1", "A2", "HD 1", "HD 2", "HD +", "Sablon 1", "Karet 1", "Karet 2",
@@ -289,17 +312,17 @@
 
     const ATURAN_STOK = {
       "Aditya": {
-        limit: 7000, // 7 Ton dalam Kg
+        limit: 7000,
         warningThreshold: 6000,
         items: ["HD +", "Kapal Api", "SPB", "Gula", "Ikan", "AS", "AS Kotor", "Lainnya / Baru"]
       },
       "Martin": {
-        limit: 2000, // 2 Ton dalam Kg
+        limit: 2000,
         warningThreshold: 1700,
         items: ["AS", "SPB", "A1", "Karet 1", "Noblen", "Sablon 1", "Lainnya / Baru"]
       },
       "Mama Rita": {
-        limit: 2000, // 2 Ton dalam Kg
+        limit: 2000,
         warningThreshold: 1700,
         items: ["A1", "A2", "HD 1", "HD 2", "AS", "SPB", "Karet 1", "Karet 2", "Sablon 1", "Noblen", "Lainnya / Baru"]
       },
@@ -310,14 +333,58 @@
       }
     };
 
-    let db = JSON.parse(localStorage.getItem('hjpGudangDB')) || {
-      masuk: [],
-      jadi: [],
-      keluar: []
-    };
+    let db = { masuk: [], jadi: [], keluar: [] };
+    let firestoreDb = null;
+    let isCloudEnabled = false;
 
-    function saveDB() {
-      localStorage.setItem('hjpGudangDB', JSON.stringify(db));
+    function initCloudSync() {
+      const badge = document.getElementById('syncStatusBadge');
+      const warningBanner = document.getElementById('configWarningBanner');
+
+      if (!FIREBASE_CONFIG.apiKey || FIREBASE_CONFIG.apiKey.includes("PASTE_FIREBASE_CONFIG")) {
+        badge.innerText = "Mode Lokal";
+        badge.className = "text-[11px] bg-gray-200 text-gray-800 font-bold px-2 py-0.5 rounded-full";
+        warningBanner.classList.remove('hidden');
+        db = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY)) || { masuk: [], jadi: [], keluar: [] };
+        renderAll();
+        return;
+      }
+
+      try {
+        if (!firebase.apps.length) {
+          firebase.initializeApp(FIREBASE_CONFIG);
+        }
+        firestoreDb = firebase.firestore();
+        isCloudEnabled = true;
+        warningBanner.classList.add('hidden');
+        badge.innerText = "● Live Sync (Firebase)";
+        badge.className = "text-[11px] bg-emerald-400 text-gray-950 font-bold px-2 py-0.5 rounded-full";
+
+        ["masuk", "jadi", "keluar"].forEach(colName => {
+          firestoreDb.collection(colName).orderBy("timestamp", "desc").onSnapshot(
+            snapshot => {
+              db[colName] = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+              localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(db));
+              renderAll();
+            },
+            err => {
+              console.error("Firestore listener error:", err);
+              badge.innerText = "Sync Error";
+              badge.className = "text-[11px] bg-red-500 text-white font-bold px-2 py-0.5 rounded-full";
+            }
+          );
+        });
+      } catch (err) {
+        console.error("Firebase init failed:", err);
+        badge.innerText = "Mode Lokal";
+        badge.className = "text-[11px] bg-red-200 text-red-900 font-bold px-2 py-0.5 rounded-full";
+        db = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY)) || { masuk: [], jadi: [], keluar: [] };
+        renderAll();
+      }
+    }
+
+    function saveLocalFallback() {
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(db));
       renderAll();
     }
 
@@ -368,7 +435,7 @@
       });
 
       filterJenisByPemilik();
-      renderAll();
+      initCloudSync();
     });
 
     function switchTab(tabName) {
@@ -400,10 +467,13 @@
     // ==========================================
     // HANDLER FORM 1: BARANG MASUK
     // ==========================================
-    document.getElementById('formMasuk').addEventListener('submit', (e) => {
+    document.getElementById('formMasuk').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const btn = document.getElementById('btnSubmitMasuk');
+      btn.disabled = true;
+
+      const docId = 'MSK-' + Date.now();
       const newEntry = {
-        id: 'MSK-' + Date.now(),
         timestamp: new Date().toISOString(),
         tanggalStr: new Date().toLocaleDateString('id-ID'),
         jamStr: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
@@ -415,11 +485,23 @@
         catatan: document.getElementById('masukCatatan').value.trim(),
         beratSudahDiproses: 0
       };
-      db.masuk.unshift(newEntry);
-      e.target.reset();
-      toggleCustomJenis('masuk');
-      saveDB();
-      alert('✅ Barang masuk HJP berhasil dicatat!');
+
+      try {
+        if (isCloudEnabled) {
+          await firestoreDb.collection("masuk").doc(docId).set(newEntry);
+        } else {
+          db.masuk.unshift({ id: docId, ...newEntry });
+          saveLocalFallback();
+        }
+        e.target.reset();
+        toggleCustomJenis('masuk');
+        alert('✅ Barang masuk HJP berhasil dicatat!');
+      } catch (err) {
+        console.error(err);
+        alert('❌ Gagal menyimpan ke cloud. Cek koneksi internet atau aturan Firestore.');
+      } finally {
+        btn.disabled = false;
+      }
     });
 
     // ==========================================
@@ -442,8 +524,11 @@
       }
     }
 
-    document.getElementById('formJadi').addEventListener('submit', (e) => {
+    document.getElementById('formJadi').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const btn = document.getElementById('btnSubmitJadi');
+      btn.disabled = true;
+
       const refId = document.getElementById('jadiRefMasuk').value;
       const beratJadi = parseFloat(document.getElementById('jadiBerat').value);
       let beratAwalRef = null;
@@ -453,13 +538,12 @@
         const itemMasuk = db.masuk.find(m => m.id === refId);
         if (itemMasuk) {
           beratAwalRef = itemMasuk.beratAwal;
-          itemMasuk.beratSudahDiproses += beratJadi;
           infoAsal = `${itemMasuk.supir} (${itemMasuk.lokasi})`;
         }
       }
 
+      const docId = 'JD-' + Date.now();
       const newJadi = {
-        id: 'JD-' + Date.now(),
         timestamp: new Date().toISOString(),
         tanggalStr: new Date().toLocaleDateString('id-ID'),
         refId: refId || null,
@@ -472,20 +556,43 @@
         jumlahBall: parseInt(document.getElementById('jadiBall').value)
       };
 
-      db.jadi.unshift(newJadi);
-      e.target.reset();
-      filterJenisByPemilik();
-      saveDB();
-      alert('✅ Hasil ballpress berhasil masuk ke stok!');
+      try {
+        if (isCloudEnabled) {
+          await firestoreDb.collection("jadi").doc(docId).set(newJadi);
+          if (refId) {
+            await firestoreDb.collection("masuk").doc(refId).update({
+              beratSudahDiproses: firebase.firestore.FieldValue.increment(beratJadi)
+            });
+          }
+        } else {
+          if (refId) {
+            const itemMasuk = db.masuk.find(m => m.id === refId);
+            if (itemMasuk) itemMasuk.beratSudahDiproses = (itemMasuk.beratSudahDiproses || 0) + beratJadi;
+          }
+          db.jadi.unshift({ id: docId, ...newJadi });
+          saveLocalFallback();
+        }
+        e.target.reset();
+        filterJenisByPemilik();
+        alert('✅ Hasil ballpress berhasil masuk ke stok!');
+      } catch (err) {
+        console.error(err);
+        alert('❌ Gagal menyimpan hasil ballpress.');
+      } finally {
+        btn.disabled = false;
+      }
     });
 
     // ==========================================
     // HANDLER FORM 3: BARANG KELUAR
     // ==========================================
-    document.getElementById('formKeluar').addEventListener('submit', (e) => {
+    document.getElementById('formKeluar').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const btn = document.getElementById('btnSubmitKeluar');
+      btn.disabled = true;
+
+      const docId = 'KLR-' + Date.now();
       const newKeluar = {
-        id: 'KLR-' + Date.now(),
         timestamp: new Date().toISOString(),
         tanggalStr: new Date().toLocaleDateString('id-ID'),
         pemuat: document.getElementById('keluarPemuat').value.trim(),
@@ -496,11 +603,22 @@
         tujuan: document.getElementById('keluarTujuan').value.trim()
       };
 
-      db.keluar.unshift(newKeluar);
-      e.target.reset();
-      toggleCustomJenis('keluar');
-      saveDB();
-      alert('🚛 Barang keluar berhasil dicatat & stok telah dikurangi!');
+      try {
+        if (isCloudEnabled) {
+          await firestoreDb.collection("keluar").doc(docId).set(newKeluar);
+        } else {
+          db.keluar.unshift({ id: docId, ...newKeluar });
+          saveLocalFallback();
+        }
+        e.target.reset();
+        toggleCustomJenis('keluar');
+        alert('🚛 Barang keluar berhasil dicatat & stok telah dikurangi!');
+      } catch (err) {
+        console.error(err);
+        alert('❌ Gagal mencatat barang keluar.');
+      } finally {
+        btn.disabled = false;
+      }
     });
 
     // ==========================================
@@ -577,10 +695,10 @@
           </div>`;
       }
 
-      // Tabel Barang Masuk Hari Ini & Dropdown Referensi Tab 2
       const masukHariIni = db.masuk.filter(m => m.tanggalStr === todayStr);
       const tbodyMasuk = document.getElementById('tabelMasukBody');
       const selectRefMasuk = document.getElementById('jadiRefMasuk');
+      const prevSelectedRef = selectRefMasuk.value;
       tbodyMasuk.innerHTML = '';
       selectRefMasuk.innerHTML = '<option value="">-- Pilih Barang Masuk yang Dikerjakan (atau Input Manual) --</option>';
 
@@ -588,10 +706,11 @@
 
       masukHariIni.forEach(m => {
         totalBeratMasuk += m.beratAwal;
-        const sisaBelumProses = m.beratAwal - m.beratSudahDiproses;
+        const sudahProses = m.beratSudahDiproses || 0;
+        const sisaBelumProses = m.beratAwal - sudahProses;
         let statusHTML = '';
 
-        if (m.beratSudahDiproses === 0) {
+        if (sudahProses === 0) {
           statusHTML = `<span class="bg-red-100 text-red-700 text-xs font-semibold px-2 py-0.5 rounded">Belum Dikerjakan</span>`;
         } else if (sisaBelumProses > 0) {
           statusHTML = `<span class="bg-amber-100 text-amber-800 text-xs font-semibold px-2 py-0.5 rounded">Kurang ${sisaBelumProses.toFixed(1)} Kg</span>`;
@@ -611,7 +730,7 @@
       });
 
       db.masuk.forEach(m => {
-        const sisa = m.beratAwal - m.beratSudahDiproses;
+        const sisa = m.beratAwal - (m.beratSudahDiproses || 0);
         if (sisa > 0 || m.tanggalStr === todayStr) {
           const opt = document.createElement('option');
           opt.value = m.id;
@@ -619,10 +738,10 @@
           selectRefMasuk.appendChild(opt);
         }
       });
+      if (prevSelectedRef) selectRefMasuk.value = prevSelectedRef;
 
       document.getElementById('totalMasukHariIni').innerText = `Total: ${totalBeratMasuk.toLocaleString('id-ID')} Kg`;
 
-      // Tabel Barang Jadi Hari Ini & Detail Selisih Timbangan
       const jadiHariIni = db.jadi.filter(j => j.tanggalStr === todayStr);
       const tbodyJadi = document.getElementById('tabelJadiBody');
       tbodyJadi.innerHTML = '';
@@ -633,7 +752,7 @@
         let timbanganCompare = `${j.beratJadi} Kg`;
         let detailSelisihHTML = `<span class="text-xs text-gray-500">Input langsung (tanpa timbangan awal)</span>`;
 
-        if (j.beratAwalRef !== null) {
+        if (j.beratAwalRef !== null && j.beratAwalRef !== undefined) {
           const selisih = j.beratJadi - j.beratAwalRef;
           const persenSusut = ((Math.abs(selisih) / j.beratAwalRef) * 100).toFixed(1);
           timbanganCompare = `<span class="text-gray-500">${j.beratAwalRef} Kg</span> → <strong class="text-emerald-700">${j.beratJadi} Kg</strong>`;
@@ -659,7 +778,6 @@
 
       document.getElementById('totalJadiHariIni').innerText = `Total Jadi: ${totalBeratJadi.toLocaleString('id-ID')} Kg`;
 
-      // Tabel Barang Keluar Minggu Ini
       const keluarMingguIni = db.keluar.filter(k => new Date(k.timestamp) >= sevenDaysAgo);
       const tbodyKeluar = document.getElementById('tabelKeluarBody');
       tbodyKeluar.innerHTML = '';
@@ -740,9 +858,25 @@
       a.click();
     }
 
-    function resetAllData() {
-      if (confirm("Yakin ingin menghapus semua data transaksi HJP di perangkat ini?")) {
-        localStorage.removeItem('hjpGudangDB');
+    async function resetAllData() {
+      if (!confirm("Yakin ingin menghapus semua data transaksi HJP?")) return;
+
+      if (isCloudEnabled) {
+        try {
+          for (const colName of ["masuk", "jadi", "keluar"]) {
+            const snap = await firestoreDb.collection(colName).get();
+            const batch = firestoreDb.batch();
+            snap.docs.forEach(doc => batch.delete(doc.ref));
+            await batch.commit();
+          }
+          localStorage.removeItem(LOCAL_STORAGE_KEY);
+          alert("✅ Semua data cloud HJP telah dihapus.");
+        } catch (err) {
+          console.error(err);
+          alert("❌ Gagal menghapus data cloud.");
+        }
+      } else {
+        localStorage.removeItem(LOCAL_STORAGE_KEY);
         db = { masuk: [], jadi: [], keluar: [] };
         renderAll();
       }
