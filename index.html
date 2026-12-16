@@ -1,10 +1,11 @@
- <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sistem Manajemen Gudang Plastik</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background-color: #f3f4f6; }
     .tab-active { border-bottom: 3px solid #2563eb; color: #1d4ed8; font-weight: 700; }
@@ -12,14 +13,14 @@
 </head>
 <body class="text-gray-800 pb-20">
 
-  <!-- Header -->
   <header class="bg-blue-700 text-white shadow-md sticky top-0 z-30">
     <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap gap-2 justify-between items-center">
       <div>
         <h1 class="text-lg font-bold tracking-wide">📦 Gudang Plastik Control</h1>
         <p class="text-xs text-blue-200" id="currentDateDisplay"></p>
       </div>
-      <div class="flex gap-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="syncStatusBadge" class="text-[11px] bg-blue-800 text-blue-100 px-2.5 py-1 rounded-full">Menghubungkan...</span>
         <button onclick="copyWhatsAppReport()" class="bg-green-500 hover:bg-green-600 text-white text-xs font-semibold px-3 py-2 rounded-lg shadow transition">
           📲 Salin Laporan WA
         </button>
@@ -36,13 +37,10 @@
     <section>
       <div class="flex flex-wrap justify-between items-center gap-1 mb-2">
         <h2 class="text-sm font-bold uppercase tracking-wider text-gray-600">📊 Status Stok & Batas Wajib Kirim</h2>
-        <span class="text-xs text-gray-500">Otomatis update dari Barang Jadi & Keluar</span>
+        <span class="text-xs text-gray-500">Sinkron otomatis antar HP (Supabase)</span>
       </div>
 
-      <!-- Alert Box Dinamis -->
       <div id="alertContainer" class="space-y-2 mb-3"></div>
-
-      <!-- Kartu 4 Pemilik Stok -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" id="stockCardsContainer"></div>
     </section>
 
@@ -59,9 +57,7 @@
       </button>
     </nav>
 
-    <!-- ========================================== -->
-    <!-- TAB 1: BARANG MASUK HARI INI (CHECKER)     -->
-    <!-- ========================================== -->
+    <!-- TAB 1: BARANG MASUK HARI INI -->
     <section id="section-masuk" class="space-y-4">
       <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
         <h3 class="font-bold text-base text-blue-800 mb-3">🚚 Input Barang Masuk (Supir & Checker)</h3>
@@ -91,14 +87,13 @@
             <input type="text" id="masukCatatan" placeholder="Contoh: Kondisi agak basah / campur" class="w-full border rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
           </div>
           <div class="md:col-span-2 pt-1">
-            <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg shadow transition">
+            <button type="submit" id="btnSubmitMasuk" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg shadow transition">
               + Simpan Barang Masuk
             </button>
           </div>
         </form>
       </div>
 
-      <!-- Tabel Barang Masuk Hari Ini -->
       <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
         <div class="flex justify-between items-center mb-3">
           <h3 class="font-bold text-sm text-gray-700">📋 Daftar Barang Masuk Hari Ini</h3>
@@ -122,9 +117,7 @@
       </div>
     </section>
 
-    <!-- ========================================== -->
-    <!-- TAB 2: BARANG JADI HARI INI (ANAK GUDANG)  -->
-    <!-- ========================================== -->
+    <!-- TAB 2: BARANG JADI HARI INI -->
     <section id="section-jadi" class="space-y-4 hidden">
       <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
         <h3 class="font-bold text-base text-emerald-800 mb-1">⚙️ Input Barang Jadi / Ballpress (Anak Gudang)</h3>
@@ -165,14 +158,13 @@
             </div>
           </div>
           <div class="md:col-span-2 pt-1">
-            <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-lg shadow transition">
+            <button type="submit" id="btnSubmitJadi" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-lg shadow transition">
               + Simpan Hasil Ballpress ke Stok
             </button>
           </div>
         </form>
       </div>
 
-      <!-- Tabel Barang Jadi Hari Ini & Detail Selisih -->
       <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
         <div class="flex justify-between items-center mb-3">
           <h3 class="font-bold text-sm text-gray-700">📦 Laporan Barang Jadi & Detail Selisih Timbangan Hari Ini</h3>
@@ -195,9 +187,7 @@
       </div>
     </section>
 
-    <!-- ========================================== -->
-    <!-- TAB 3: BARANG KELUAR MINGGU INI (PEMUAT)    -->
-    <!-- ========================================== -->
+    <!-- TAB 3: BARANG KELUAR MINGGU INI -->
     <section id="section-keluar" class="space-y-4 hidden">
       <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
         <h3 class="font-bold text-base text-orange-800 mb-3">🚛 Input Barang Keluar / Muat (Pemuat & Anak Gudang)</h3>
@@ -234,14 +224,13 @@
             <input type="text" id="keluarTujuan" required placeholder="Contoh: Pabrik Bekasi - B 9123 XYZ" class="w-full border rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-orange-500 outline-none">
           </div>
           <div class="md:col-span-2 pt-1">
-            <button type="submit" class="w-full bg-orange-600 hover:bg-orange-700 text-white font-bold py-2.5 rounded-lg shadow transition">
+            <button type="submit" id="btnSubmitKeluar" class="w-full bg-orange-600 hover:bg-orange-700 text-white font-bold py-2.5 rounded-lg shadow transition">
               + Catat Barang Keluar (Potong Stok)
             </button>
           </div>
         </form>
       </div>
 
-      <!-- Tabel Barang Keluar Minggu Ini -->
       <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
         <div class="flex justify-between items-center mb-3">
           <h3 class="font-bold text-sm text-gray-700">📅 Rekap Barang Keluar Minggu Ini (7 Hari Terakhir)</h3>
@@ -265,14 +254,16 @@
       </div>
     </section>
 
-    <!-- Tombol Reset Data -->
     <div class="text-center pt-4">
-      <button onclick="resetAllData()" class="text-xs text-red-500 hover:underline">Reset / Hapus Semua Data Tersimpan</button>
+      <button onclick="resetAllData()" class="text-xs text-red-500 hover:underline">Reset / Hapus Semua Data di Database</button>
     </div>
 
   </main>
 
   <script>
+    const SUPABASE_URL = "https://xvwpqqgtrsawadohrwtg.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_yTzSjJUoxTgmJf4GWyzc8w_nr7KmnXG";
+
     const JENIS_PLASTIK_ALL = [
       "A1", "A2", "HD 1", "HD 2", "HD +", "Sablon 1", "Karet 1", "Karet 2",
       "PP 1", "PP 2", "PP Nylon", "PP Doop", "OPP", "PP Kotor",
@@ -280,37 +271,105 @@
     ];
 
     const ATURAN_STOK = {
-      "Aditya": {
-        limit: 7000,
-        warningThreshold: 6000,
-        items: ["HD +", "Kapal Api", "SPB", "Gula", "Ikan", "AS", "AS Kotor", "Lainnya"]
-      },
-      "Martin": {
-        limit: 2000,
-        warningThreshold: 1700,
-        items: ["AS", "SPB", "A1", "Karet 1", "Noblen", "Sablon 1", "Lainnya"]
-      },
-      "Mama Rita": {
-        limit: 2000,
-        warningThreshold: 1700,
-        items: ["A1", "A2", "HD 1", "HD 2", "AS", "SPB", "Karet 1", "Karet 2", "Sablon 1", "Noblen", "Lainnya"]
-      },
-      "Stok PP": {
-        limit: null,
-        warningThreshold: null,
-        items: ["PP 1", "PP 2", "OPP", "PP Nylon", "PP Doop", "PP Kotor", "Lainnya"]
+      "Aditya": { limit: 7000, warningThreshold: 6000, items: ["HD +", "Kapal Api", "SPB", "Gula", "Ikan", "AS", "AS Kotor", "Lainnya"] },
+      "Martin": { limit: 2000, warningThreshold: 1700, items: ["AS", "SPB", "A1", "Karet 1", "Noblen", "Sablon 1", "Lainnya"] },
+      "Mama Rita": { limit: 2000, warningThreshold: 1700, items: ["A1", "A2", "HD 1", "HD 2", "AS", "SPB", "Karet 1", "Karet 2", "Sablon 1", "Noblen", "Lainnya"] },
+      "Stok PP": { limit: null, warningThreshold: null, items: ["PP 1", "PP 2", "OPP", "PP Nylon", "PP Doop", "PP Kotor", "Lainnya"] }
+    };
+
+    const sbClient = window.supabase
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
+
+    let db = { masuk: [], jadi: [], keluar: [] };
+
+    function setSyncStatus(text, isError = false) {
+      const badge = document.getElementById("syncStatusBadge");
+      badge.innerText = text;
+      badge.className = isError
+        ? "text-[11px] bg-red-600 text-white px-2.5 py-1 rounded-full font-semibold"
+        : "text-[11px] bg-emerald-500 text-white px-2.5 py-1 rounded-full font-semibold";
+    }
+
+    function mapMasukRow(row) {
+      return {
+        id: row.id,
+        timestamp: row.created_at,
+        tanggalStr: row.tanggal_str,
+        jamStr: row.jam_str,
+        supir: row.supir,
+        checker: row.checker,
+        lokasi: row.lokasi,
+        jenis: row.jenis,
+        beratAwal: Number(row.berat_awal),
+        catatan: row.catatan || "",
+        beratSudahDiproses: Number(row.berat_sudah_diproses || 0)
+      };
+    }
+
+    function mapJadiRow(row) {
+      return {
+        id: row.id,
+        timestamp: row.created_at,
+        tanggalStr: row.tanggal_str,
+        refId: row.ref_id,
+        infoAsal: row.info_asal,
+        pekerja: row.pekerja,
+        pemilikStok: row.pemilik_stok,
+        jenis: row.jenis,
+        beratAwalRef: row.berat_awal_ref !== null ? Number(row.berat_awal_ref) : null,
+        beratJadi: Number(row.berat_jadi),
+        jumlahBall: Number(row.jumlah_ball)
+      };
+    }
+
+    function mapKeluarRow(row) {
+      return {
+        id: row.id,
+        timestamp: row.created_at,
+        tanggalStr: row.tanggal_str,
+        pemuat: row.pemuat,
+        pemilikStok: row.pemilik_stok,
+        jenis: row.jenis,
+        beratKeluar: Number(row.berat_keluar),
+        jumlahBall: Number(row.jumlah_ball),
+        tujuan: row.tujuan
+      };
+    }
+
+    async function fetchAllFromSupabase() {
+      if (!sbClient) {
+        setSyncStatus("SDK Supabase Gagal Dimuat", true);
+        return;
       }
-    };
 
-    let db = JSON.parse(localStorage.getItem('gudangPlastikDB')) || {
-      masuk: [],
-      jadi: [],
-      keluar: []
-    };
+      const [resMasuk, resJadi, resKeluar] = await Promise.all([
+        sbClient.from("barang_masuk").select("*").order("created_at", { ascending: false }),
+        sbClient.from("barang_jadi").select("*").order("created_at", { ascending: false }),
+        sbClient.from("barang_keluar").select("*").order("created_at", { ascending: false })
+      ]);
 
-    function saveDB() {
-      localStorage.setItem('gudangPlastikDB', JSON.stringify(db));
+      if (resMasuk.error || resJadi.error || resKeluar.error) {
+        setSyncStatus("Gagal Sinkron Supabase", true);
+        console.error(resMasuk.error || resJadi.error || resKeluar.error);
+        return;
+      }
+
+      db.masuk = (resMasuk.data || []).map(mapMasukRow);
+      db.jadi = (resJadi.data || []).map(mapJadiRow);
+      db.keluar = (resKeluar.data || []).map(mapKeluarRow);
+      setSyncStatus("Terhubung Supabase", false);
       renderAll();
+    }
+
+    function subscribeRealtime() {
+      if (!sbClient) return;
+      sbClient
+        .channel("gudang-realtime")
+        .on("postgres_changes", { event: "*", schema: "public", table: "barang_masuk" }, fetchAllFromSupabase)
+        .on("postgres_changes", { event: "*", schema: "public", table: "barang_jadi" }, fetchAllFromSupabase)
+        .on("postgres_changes", { event: "*", schema: "public", table: "barang_keluar" }, fetchAllFromSupabase)
+        .subscribe();
     }
 
     function hitungStokSaldo() {
@@ -324,7 +383,7 @@
       return stokSaldo;
     }
 
-    document.addEventListener("DOMContentLoaded", () => {
+    document.addEventListener("DOMContentLoaded", async () => {
       const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
       document.getElementById('currentDateDisplay').innerText = new Date().toLocaleDateString('id-ID', options);
 
@@ -338,7 +397,8 @@
       });
 
       filterJenisByPemilik();
-      renderAll();
+      await fetchAllFromSupabase();
+      subscribeRealtime();
     });
 
     function switchTab(tabName) {
@@ -356,7 +416,6 @@
       const pemilik = document.getElementById('jadiPemilikStok').value;
       const selectJenis = document.getElementById('jadiJenis');
       const allowedItems = ATURAN_STOK[pemilik].items;
-
       selectJenis.innerHTML = '';
       allowedItems.forEach(jenis => {
         const opt = document.createElement('option');
@@ -366,24 +425,35 @@
       });
     }
 
-    document.getElementById('formMasuk').addEventListener('submit', (e) => {
+    document.getElementById('formMasuk').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const newEntry = {
+      if (!sbClient) return;
+      const btn = document.getElementById('btnSubmitMasuk');
+      btn.disabled = true;
+
+      const row = {
         id: 'MSK-' + Date.now(),
-        timestamp: new Date().toISOString(),
-        tanggalStr: new Date().toLocaleDateString('id-ID'),
-        jamStr: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
+        created_at: new Date().toISOString(),
+        tanggal_str: new Date().toLocaleDateString('id-ID'),
+        jam_str: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
         supir: document.getElementById('masukSupir').value.trim(),
         checker: document.getElementById('masukChecker').value.trim(),
         lokasi: document.getElementById('masukLokasi').value.trim(),
         jenis: document.getElementById('masukJenis').value,
-        beratAwal: parseFloat(document.getElementById('masukBerat').value),
+        berat_awal: parseFloat(document.getElementById('masukBerat').value),
         catatan: document.getElementById('masukCatatan').value.trim(),
-        beratSudahDiproses: 0
+        berat_sudah_diproses: 0
       };
-      db.masuk.unshift(newEntry);
+
+      const { error } = await sbClient.from("barang_masuk").insert(row);
+      btn.disabled = false;
+      if (error) {
+        alert("Gagal menyimpan ke Supabase: " + error.message);
+        return;
+      }
+
+      await fetchAllFromSupabase();
       e.target.reset();
-      saveDB();
       alert('✅ Barang masuk berhasil dicatat!');
     });
 
@@ -403,60 +473,86 @@
       }
     }
 
-    document.getElementById('formJadi').addEventListener('submit', (e) => {
+    document.getElementById('formJadi').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const refId = document.getElementById('jadiRefMasuk').value;
+      if (!sbClient) return;
+      const btn = document.getElementById('btnSubmitJadi');
+      btn.disabled = true;
+
+      const refId = document.getElementById('jadiRefMasuk').value || null;
       const beratJadi = parseFloat(document.getElementById('jadiBerat').value);
       let beratAwalRef = null;
       let infoAsal = "Input Manual";
+      let itemMasuk = null;
 
       if (refId) {
-        const itemMasuk = db.masuk.find(m => m.id === refId);
+        itemMasuk = db.masuk.find(m => m.id === refId);
         if (itemMasuk) {
           beratAwalRef = itemMasuk.beratAwal;
-          itemMasuk.beratSudahDiproses += beratJadi;
           infoAsal = `${itemMasuk.supir} (${itemMasuk.lokasi})`;
         }
       }
 
-      const newJadi = {
+      const jadiRow = {
         id: 'JD-' + Date.now(),
-        timestamp: new Date().toISOString(),
-        tanggalStr: new Date().toLocaleDateString('id-ID'),
-        refId: refId || null,
-        infoAsal: infoAsal,
+        created_at: new Date().toISOString(),
+        tanggal_str: new Date().toLocaleDateString('id-ID'),
+        ref_id: refId,
+        info_asal: infoAsal,
         pekerja: document.getElementById('jadiPekerja').value.trim(),
-        pemilikStok: document.getElementById('jadiPemilikStok').value,
+        pemilik_stok: document.getElementById('jadiPemilikStok').value,
         jenis: document.getElementById('jadiJenis').value,
-        beratAwalRef: beratAwalRef,
-        beratJadi: beratJadi,
-        jumlahBall: parseInt(document.getElementById('jadiBall').value, 10)
+        berat_awal_ref: beratAwalRef,
+        berat_jadi: beratJadi,
+        jumlah_ball: parseInt(document.getElementById('jadiBall').value, 10)
       };
 
-      db.jadi.unshift(newJadi);
+      const { error: errJadi } = await sbClient.from("barang_jadi").insert(jadiRow);
+      if (errJadi) {
+        btn.disabled = false;
+        alert("Gagal menyimpan barang jadi: " + errJadi.message);
+        return;
+      }
+
+      if (itemMasuk) {
+        const totalDiprosesBaru = itemMasuk.beratSudahDiproses + beratJadi;
+        await sbClient.from("barang_masuk").update({ berat_sudah_diproses: totalDiprosesBaru }).eq("id", itemMasuk.id);
+      }
+
+      await fetchAllFromSupabase();
       e.target.reset();
       filterJenisByPemilik();
-      saveDB();
+      btn.disabled = false;
       alert('✅ Hasil ballpress berhasil masuk ke stok!');
     });
 
-    document.getElementById('formKeluar').addEventListener('submit', (e) => {
+    document.getElementById('formKeluar').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const newKeluar = {
+      if (!sbClient) return;
+      const btn = document.getElementById('btnSubmitKeluar');
+      btn.disabled = true;
+
+      const keluarRow = {
         id: 'KLR-' + Date.now(),
-        timestamp: new Date().toISOString(),
-        tanggalStr: new Date().toLocaleDateString('id-ID'),
+        created_at: new Date().toISOString(),
+        tanggal_str: new Date().toLocaleDateString('id-ID'),
         pemuat: document.getElementById('keluarPemuat').value.trim(),
-        pemilikStok: document.getElementById('keluarPemilikStok').value,
+        pemilik_stok: document.getElementById('keluarPemilikStok').value,
         jenis: document.getElementById('keluarJenis').value,
-        beratKeluar: parseFloat(document.getElementById('keluarBerat').value),
-        jumlahBall: parseInt(document.getElementById('keluarBall').value, 10),
+        berat_keluar: parseFloat(document.getElementById('keluarBerat').value),
+        jumlah_ball: parseInt(document.getElementById('keluarBall').value, 10),
         tujuan: document.getElementById('keluarTujuan').value.trim()
       };
 
-      db.keluar.unshift(newKeluar);
+      const { error } = await sbClient.from("barang_keluar").insert(keluarRow);
+      btn.disabled = false;
+      if (error) {
+        alert("Gagal menyimpan barang keluar: " + error.message);
+        return;
+      }
+
+      await fetchAllFromSupabase();
       e.target.reset();
-      saveDB();
       alert('🚛 Barang keluar berhasil dicatat & stok telah dikurangi!');
     });
 
@@ -628,7 +724,6 @@
     function copyWhatsAppReport() {
       const todayStr = new Date().toLocaleDateString('id-ID');
       let text = `*LAPORAN HARIAN GUDANG PLASTIK (${todayStr})*\n\n`;
-
       text += `*1. POSISI STOK SAAT INI:*\n`;
       const stokSaldo = hitungStokSaldo();
 
@@ -678,14 +773,15 @@
       a.click();
     }
 
-    function resetAllData() {
-      if (confirm("Yakin ingin menghapus semua data transaksi di perangkat ini?")) {
-        localStorage.removeItem('gudangPlastikDB');
-        db = { masuk: [], jadi: [], keluar: [] };
-        renderAll();
-      }
+    async function resetAllData() {
+      if (!confirm("Yakin ingin menghapus semua data transaksi di database Supabase?") || !sbClient) return;
+      await Promise.all([
+        sbClient.from("barang_masuk").delete().neq("id", ""),
+        sbClient.from("barang_jadi").delete().neq("id", ""),
+        sbClient.from("barang_keluar").delete().neq("id", "")
+      ]);
+      await fetchAllFromSupabase();
     }
   </script>
 </body>
 </html>
-     
