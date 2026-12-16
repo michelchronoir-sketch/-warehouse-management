@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>HJP (Herman Jaya Plastik) — Manajemen Gudang</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Firebase SDK (Compat untuk penggunaan langsung tanpa bundler) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <style>
@@ -52,10 +51,7 @@
         <span class="text-xs text-gray-500">Otomatis update dari Barang Jadi & Keluar</span>
       </div>
 
-      <!-- Alert Box Dinamis -->
       <div id="alertContainer" class="space-y-2 mb-3"></div>
-
-      <!-- Kartu 4 Pemilik Stok -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" id="stockCardsContainer"></div>
     </section>
 
@@ -289,9 +285,6 @@
   </main>
 
   <script>
-    // ==========================================
-    // KONFIGURASI FIREBASE FIRESTORE HJP
-    // ==========================================
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyAH8IYN2AOZtP-xxsKWnF9GhHyabTGVWjc",
       authDomain: "hjpp-70056.firebaseapp.com",
@@ -299,7 +292,7 @@
       storageBucket: "hjpp-70056.firebasestorage.app",
       messagingSenderId: "175819005149",
       appId: "1:175819005149:web:e698a37e4664a5a8618f34"
-    };[cite: 7]
+    };
 
     const NAMA_PERUSAHAAN = "HJP (Herman Jaya Plastik)";
     const LOCAL_STORAGE_KEY = "hjpGudangDB_sync";
@@ -416,9 +409,6 @@
       return select.value;
     }
 
-    // ==========================================
-    // INISIALISASI HALAMAN
-    // ==========================================
     document.addEventListener("DOMContentLoaded", () => {
       const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
       document.getElementById('currentDateDisplay').innerText =
@@ -464,9 +454,6 @@
       toggleCustomJenis('jadi');
     }
 
-    // ==========================================
-    // HANDLER FORM 1: BARANG MASUK
-    // ==========================================
     document.getElementById('formMasuk').addEventListener('submit', async (e) => {
       e.preventDefault();
       const btn = document.getElementById('btnSubmitMasuk');
@@ -504,9 +491,6 @@
       }
     });
 
-    // ==========================================
-    // HANDLER FORM 2: BARANG JADI (BALLPRESS)
-    // ==========================================
     function autoFillFromMasuk() {
       const refId = document.getElementById('jadiRefMasuk').value;
       if (!refId) return;
@@ -583,9 +567,6 @@
       }
     });
 
-    // ==========================================
-    // HANDLER FORM 3: BARANG KELUAR
-    // ==========================================
     document.getElementById('formKeluar').addEventListener('submit', async (e) => {
       e.preventDefault();
       const btn = document.getElementById('btnSubmitKeluar');
@@ -621,9 +602,6 @@
       }
     });
 
-    // ==========================================
-    // RENDER & LOGIKA PERHITUNGAN STOK
-    // ==========================================
     function renderAll() {
       const todayStr = new Date().toLocaleDateString('id-ID');
       const sevenDaysAgo = new Date();
@@ -799,9 +777,6 @@
       document.getElementById('totalKeluarMingguIni').innerText = `Total Keluar: ${totalBeratKeluar.toLocaleString('id-ID')} Kg`;
     }
 
-    // ==========================================
-    // SALIN LAPORAN WA & EXPORT CSV
-    // ==========================================
     function copyWhatsAppReport() {
       const todayStr = new Date().toLocaleDateString('id-ID');
       let text = `*LAPORAN HARIAN ${NAMA_PERUSAHAAN.toUpperCase()} (${todayStr})*\n\n`;
